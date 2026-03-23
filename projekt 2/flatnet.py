@@ -109,16 +109,24 @@ test_loader = data.DataLoader(test_dataset, batch_size=256, shuffle=False)
 class FlatNet(nn.Module):
     def __init__(self, input_dim):  # Dodaj argument dla dynamicznego wejścia!
         super(FlatNet, self).__init__()
-        self.lin1 = nn.Linear(input_dim, 128)
+        # self.lin1 = nn.Linear(input_dim, 128)
+        # self.act1 = nn.ReLU()
+        # self.lin2 = nn.Linear(128, 32)
+        # self.act2 = nn.ReLU()
+        # self.lin3 = nn.Linear(32, 3)  
+        self.lin1 = nn.Linear(input_dim, 256)
         self.act1 = nn.ReLU()
-        self.lin2 = nn.Linear(128, 32)
+        self.lin2 = nn.Linear(256, 128)
         self.act2 = nn.ReLU()
-        self.lin3 = nn.Linear(32, 3)  # Zmiana z 1 na 3!
+        self.lin3 = nn.Linear(128, 64) 
+        self.act3 = nn.ReLU()
+        self.lin4 = nn.Linear(64, 3)  
 
     def forward(self, x):
         x = self.act1(self.lin1(x))
         x = self.act2(self.lin2(x))
-        x = self.lin3(x)
+        x = self.act3(self.lin3(x))
+        x = self.lin4(x)
         return x
 
 

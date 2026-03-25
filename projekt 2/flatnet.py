@@ -7,6 +7,9 @@ import torch.utils.data as data
 import os
 import random
 from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.utils.class_weight import compute_class_weight
+from sklearn.metrics import balanced_accuracy_score
 from sklearn.utils.class_weight import compute_class_weight
 
 random.seed(42)
@@ -87,6 +90,11 @@ X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=67
 )
 
+
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
 train_dataset = data.TensorDataset(
     torch.FloatTensor(X_train), torch.LongTensor(y_train)
 )
@@ -101,16 +109,24 @@ test_loader = data.DataLoader(test_dataset, batch_size=256, shuffle=False)
 class FlatNet(nn.Module):
     def __init__(self, input_dim):  # Dodaj argument dla dynamicznego wejścia!
         super(FlatNet, self).__init__()
-        self.lin1 = nn.Linear(input_dim, 128)
+        # self.lin1 = nn.Linear(input_dim, 128)
+        # self.act1 = nn.ReLU()
+        # self.lin2 = nn.Linear(128, 32)
+        # self.act2 = nn.ReLU()
+        # self.lin3 = nn.Linear(32, 3)  
+        self.lin1 = nn.Linear(input_dim, 256)
         self.act1 = nn.ReLU()
-        self.lin2 = nn.Linear(128, 32)
+        self.lin2 = nn.Linear(256, 128)
         self.act2 = nn.ReLU()
-        self.lin3 = nn.Linear(32, 3)  # Zmiana z 1 na 3!
+        self.lin3 = nn.Linear(128, 64) 
+        self.act3 = nn.ReLU()
+        self.lin4 = nn.Linear(64, 3)  
 
     def forward(self, x):
         x = self.act1(self.lin1(x))
         x = self.act2(self.lin2(x))
-        x = self.lin3(x)
+        x = self.act3(self.lin3(x))
+        x = self.lin4(x)
         return x
 
 
@@ -148,6 +164,8 @@ for epoch in range(max_epochs):
     running_loss = 0.0
     correct_predictions = 0
     total_samples = 0
+    all_train_labels = []
+    all_train_preds = []
 
     for batch in train_loader:
         inputs, labels = batch
@@ -161,11 +179,15 @@ for epoch in range(max_epochs):
         correct_predictions += (predicted_classes == labels).sum().item()
         total_samples += labels.size(0)
         running_loss += loss.item() * inputs.size(0)
+        all_train_preds.extend(predicted_classes.tolist())
+        all_train_labels.extend(labels.tolist())
 
-    epoch_loss = running_loss / total_samples
-    epoch_acc = (correct_predictions / total_samples) * 100
-    loss_arr.append(epoch_loss)
-    accuracy_arr.append(epoch_acc)
+    train_epoch_loss = running_loss / total_samples
+    train_epoch_acc = balanced_accuracy_score(all_train_labels, all_train_preds) * 100
+    
+    # liczymy to i nie korzystamy z tego imo usunąć
+    # loss_arr.append(train_epoch_loss)
+    accuracy_arr.append(train_epoch_acc) #wywaliłbym to, i napisał by wyświetlać ostatnią wartość dokładości
 
     # ========================
     # 2. FAZA TESTOWANIA (Tylko co 10 epok, na początku i na końcu)
@@ -175,6 +197,9 @@ for epoch in range(max_epochs):
         test_running_loss = 0.0
         test_correct_predictions = 0
         test_total_samples = 0
+
+        all_test_preds = []
+        all_test_labels = []
 
         with torch.no_grad():
             for batch in test_loader:
@@ -188,27 +213,42 @@ for epoch in range(max_epochs):
                 )
                 test_total_samples += labels.size(0)
                 test_running_loss += loss.item() * inputs.size(0)
+                all_test_preds.extend(predicted_classes.tolist())
+                all_test_labels.extend(labels.tolist())
 
         test_epoch_loss = test_running_loss / test_total_samples
-        test_epoch_acc = (test_correct_predictions / test_total_samples) * 100
+        test_epoch_acc = balanced_accuracy_score(all_test_labels, all_test_preds) * 100
 
+        # liczymy to i nie korzystamy z tego imo usunąć
         # Zapisujemy wyniki testowe
-        test_loss_arr.append(test_epoch_loss)
+        # test_loss_arr.append(test_epoch_loss)
         test_accuracy_arr.append(test_epoch_acc)
-        test_epochs.append(epoch + 1)  # Zapisujemy numer epoki
+        # test_epochs.append(epoch + 1)  # Zapisujemy numer epoki
 
+        # DOKŁADNOŚĆ DLA KAŻDEJ KLASY
+        class_accuracies = []
+        for i in range(3):
+            class_mask = np.array(all_test_labels) == i
+            if class_mask.sum() > 0:
+                class_acc = (np.array(all_test_preds)[class_mask] == i).sum() / class_mask.sum() * 100
+            else:
+                class_acc = float('nan')
+            class_accuracies.append(class_acc)
+
+        print(f"  Dokładność klas: cheap: {class_accuracies[0]:.2f}%, average: {class_accuracies[1]:.2f}%, expensive: {class_accuracies[2]:.2f}%")
+        print('  ' + '-' * 50)
         # ========================
         # 3. WYŚWIETLANIE WYNIKÓW (Zsynchronizowane z testami)
         # ========================
         print(
             f"Epoch [{epoch + 1}/{max_epochs}] | "
-            f"Train Loss: {epoch_loss:.4f}, Train Acc: {epoch_acc:.2f}% | "
-            f"Test Loss: {test_epoch_loss:.4f}, Test Acc: {test_epoch_acc:.2f}%"
+            f"Train Loss: {train_epoch_loss:.4f}, Train Balanced Acc: {train_epoch_acc:.2f}% | "
+            f"Test Loss: {test_epoch_loss:.4f}, Test Balanced Acc: {test_epoch_acc:.2f}%"
         )
 
 # Podsumowanie
 print("-" * 50)
 print("Trening zakończony!")
 print(
-    f"Końcowe Train Acc: {accuracy_arr[-1]:.2f}% | Końcowe Test Acc: {test_accuracy_arr[-1]:.2f}%"
+    f"Końcowe Train Balanced Acc: {accuracy_arr[-1]:.2f}% | Końcowe Test Balanced Acc: {test_accuracy_arr[-1]:.2f}%"
 )

@@ -103,11 +103,7 @@ class FlatNet(nn.Module):
         self.lin4 = nn.Linear(64, 3)
 
     def forward(self, x):
-        x = self.act1(self.lin1(x))
-        x = self.act2(self.lin2(x))
-        x = self.act3(self.lin3(x))
-        x = self.lin4(x)
-        return x
+        return self.net(x)
 
 
 model = FlatNet(input_dim=X.shape[1])

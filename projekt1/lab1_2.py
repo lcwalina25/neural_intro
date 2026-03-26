@@ -74,7 +74,7 @@ optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
 epochs = 200
 
 
-print("\nRozpoczynam trenowanie głębokiej sieci 5-warstwowej (Regresja)...")
+print("\nRozpoczynam trenowanie ")
 model.train()
 
 for epoch in range(epochs):

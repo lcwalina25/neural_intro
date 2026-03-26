@@ -120,7 +120,7 @@ class_weights = compute_class_weight(
 weights_tensor = torch.FloatTensor(class_weights)
 loss_fn = nn.CrossEntropyLoss(weight=weights_tensor)
 
-opt = optim.Adam(model.parameters(), lr=0.001, weight_decay=1e-4)
+opt = optim.Adam(model.parameters(), lr=0.001)
 
 
 # 3. TRENING MODELU
